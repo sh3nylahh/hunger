@@ -1,0 +1,1336 @@
+{"template":"app","empty":true} // HUNGER - recipe app (single file, runs in DartPad: https://dartpad.dev -> New -> Flutter)
+// Camera, AI and grocery lookup are SIMULATED so it runs in DartPad.
+// Each simulated piece is marked "REAL APP:" with what to swap in.
+
+import 'dart:math';
+import 'package:flutter/material.dart';
+
+void main() => runApp(const HungerApp());
+
+const kRed = Color(0xFFE53935);
+
+// ───────────────────────── APP ─────────────────────────
+class HungerApp extends StatelessWidget {
+  const HungerApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Hunger',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: kRed, primary: kRed),
+        scaffoldBackgroundColor: const Color(0xFFFFF8F7),
+      ),
+      home: const Shell(),
+    );
+  }
+}
+
+// App icon: red rounded square with an H
+// REAL APP: use the flutter_launcher_icons package with a red/H png for the phone icon.
+class HungerLogo extends StatelessWidget {
+  final double size;
+  const HungerLogo({super.key, this.size = 48});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: kRed,
+        borderRadius: BorderRadius.circular(size * 0.25),
+        boxShadow: [
+          BoxShadow(
+              color: kRed.withOpacity(0.35),
+              blurRadius: 10,
+              offset: const Offset(0, 4))
+        ],
+      ),
+      child: Text('H',
+          style: TextStyle(
+              color: Colors.white,
+              fontSize: size * 0.62,
+              fontWeight: FontWeight.w900)),
+    );
+  }
+}
+
+// ───────────────────────── DATA ─────────────────────────
+const cuisines = [
+  'All', 'TikTok', 'American', 'Mexican', 'Colombian', 'South American',
+  'Caribbean', 'Jamaican', 'Haitian', 'Dominican', 'Puerto Rican',
+  'African', 'Egyptian', 'Mediterranean', 'Greek',
+  'Asian', 'Chinese', 'Korean', 'Filipino'
+];
+const allergyOptions = [
+  'gluten', 'dairy', 'egg', 'peanuts', 'soy', 'sesame', 'shellfish', 'fish'
+];
+const moods = {
+  'Happy': '😄',
+  'Tired': '😴',
+  'Stressed': '😰',
+  'Cozy': '🧣',
+  'Adventurous': '🌶️',
+  'Healthy': '🥗',
+};
+const cuisineEmoji = {
+  'TikTok': '🔥',
+  'American': '🍔',
+  'Mexican': '🌮',
+  'Colombian': '☕',
+  'South American': '🌽',
+  'Caribbean': '🏝️',
+  'Jamaican': '🌴',
+  'Haitian': '🥘',
+  'Dominican': '🍌',
+  'Puerto Rican': '🥑',
+  'African': '🍲',
+  'Egyptian': '🔺',
+  'Mediterranean': '🫒',
+  'Greek': '🏛️',
+  'Asian': '🍜',
+  'Chinese': '🥡',
+  'Korean': '🍱',
+  'Filipino': '🍢',
+};
+
+class Recipe {
+  final String name, cuisine, emoji, time;
+  final List<String> ingredients, allergens, moods, steps;
+  const Recipe(this.name, this.cuisine, this.emoji, this.time, this.ingredients,
+      this.allergens, this.moods, this.steps);
+}
+
+const recipes = <Recipe>[
+  // ASIAN
+  Recipe('Veggie Fried Rice', 'Asian', '🍚', '20 min',
+      ['rice', 'egg', 'carrot', 'onion', 'soy sauce', 'garlic'],
+      ['egg', 'soy'], ['Tired', 'Cozy', 'Happy'], [
+        'Cook the rice and let it cool.',
+        'Fry garlic and onion in a hot pan with oil.',
+        'Add diced carrot, cook 3 minutes.',
+        'Push veg aside, scramble the egg, then mix everything.',
+        'Add rice and soy sauce, stir-fry 4 minutes.'
+      ]),
+  Recipe('Ginger Chicken Stir Fry', 'Asian', '🥘', '25 min',
+      ['chicken', 'bell pepper', 'onion', 'garlic', 'ginger', 'soy sauce'],
+      ['soy'], ['Healthy', 'Happy', 'Adventurous'], [
+        'Slice chicken, pepper and onion.',
+        'Sear chicken in a very hot pan until golden.',
+        'Add garlic and ginger for 30 seconds.',
+        'Add veg and soy sauce, toss 4 minutes.',
+        'Serve over rice.'
+      ]),
+  Recipe('Thai Peanut Noodles', 'Asian', '🍝', '15 min',
+      ['noodles', 'peanut butter', 'garlic', 'lime', 'soy sauce'],
+      ['peanuts', 'gluten', 'soy'], ['Tired', 'Stressed', 'Adventurous'], [
+        'Boil the noodles and drain.',
+        'Whisk peanut butter, soy sauce, lime juice and garlic with warm water.',
+        'Toss noodles in the sauce.',
+        'Top with lime wedges.'
+      ]),
+  Recipe('Miso Tofu Soup', 'Asian', '🍲', '15 min',
+      ['tofu', 'miso', 'spring onion', 'mushroom'],
+      ['soy'], ['Cozy', 'Healthy', 'Stressed'], [
+        'Simmer water with sliced mushrooms for 5 minutes.',
+        'Add cubed tofu.',
+        'Turn off heat, stir in miso.',
+        'Garnish with spring onion.'
+      ]),
+  // MEDITERRANEAN
+  Recipe('Greek Salad', 'Mediterranean', '🥗', '10 min',
+      ['tomato', 'cucumber', 'feta', 'olive oil', 'onion', 'olives'],
+      ['dairy'], ['Healthy', 'Happy', 'Tired'], [
+        'Chop tomato, cucumber and onion into chunks.',
+        'Add olives and crumbled feta.',
+        'Drizzle with olive oil and a pinch of salt and oregano.'
+      ]),
+  Recipe('Shakshuka', 'Mediterranean', '🍳', '25 min',
+      ['egg', 'tomato', 'onion', 'garlic', 'bell pepper', 'cumin'],
+      ['egg'], ['Cozy', 'Adventurous', 'Happy'], [
+        'Sauté onion, pepper and garlic.',
+        'Add tomatoes and cumin, simmer 10 minutes.',
+        'Make wells and crack in the eggs.',
+        'Cover and cook until whites are set.'
+      ]),
+  Recipe('Lemon Garlic Chicken & Potatoes', 'Mediterranean', '🍗', '45 min',
+      ['chicken', 'lemon', 'garlic', 'olive oil', 'potato'],
+      [], ['Cozy', 'Happy', 'Healthy'], [
+        'Heat oven to 200°C / 400°F.',
+        'Toss chicken and potato chunks with olive oil, lemon juice and garlic.',
+        'Roast 35 minutes until golden.'
+      ]),
+  Recipe('Hummus Bowl', 'Mediterranean', '🧆', '10 min',
+      ['chickpeas', 'tahini', 'lemon', 'garlic', 'olive oil'],
+      ['sesame'], ['Healthy', 'Tired', 'Stressed'], [
+        'Blend chickpeas, tahini, lemon juice and garlic until smooth.',
+        'Spoon into a bowl and drizzle with olive oil.',
+        'Serve with veg sticks or bread.'
+      ]),
+  // AMERICAN
+  Recipe('Classic Cheeseburger', 'American', '🍔', '25 min',
+      ['beef', 'bun', 'cheese', 'tomato', 'lettuce', 'onion'],
+      ['gluten', 'dairy'], ['Happy', 'Stressed', 'Cozy'], [
+        'Shape beef into patties and season.',
+        'Grill or pan-fry 4 minutes per side.',
+        'Melt cheese on top in the last minute.',
+        'Build the burger with lettuce, tomato and onion.'
+      ]),
+  Recipe('Mac and Cheese', 'American', '🧀', '25 min',
+      ['pasta', 'cheese', 'milk', 'butter'],
+      ['gluten', 'dairy'], ['Cozy', 'Stressed', 'Tired'], [
+        'Boil the pasta.',
+        'Melt butter, add milk, then stir in cheese until smooth.',
+        'Fold the pasta into the sauce.'
+      ]),
+  Recipe('Fluffy Pancakes', 'American', '🥞', '20 min',
+      ['flour', 'egg', 'milk', 'butter', 'sugar'],
+      ['gluten', 'egg', 'dairy'], ['Happy', 'Cozy'], [
+        'Whisk flour, sugar, egg and milk into a batter.',
+        'Melt butter in a pan.',
+        'Pour small rounds, flip when bubbles appear.'
+      ]),
+  Recipe('BBQ Chicken Bake', 'American', '🍖', '50 min',
+      ['chicken', 'bbq sauce', 'potato', 'onion'],
+      [], ['Cozy', 'Happy', 'Tired'], [
+        'Heat oven to 200°C / 400°F.',
+        'Coat chicken in BBQ sauce, arrange with potato and onion.',
+        'Bake 40 minutes.'
+      ]),
+  // AFRICAN
+  Recipe('Jollof Rice', 'African', '🍛', '45 min',
+      ['rice', 'tomato', 'onion', 'bell pepper', 'chicken', 'garlic'],
+      [], ['Happy', 'Adventurous', 'Cozy'], [
+        'Blend tomato, pepper and onion into a base.',
+        'Fry the base in oil until thick and dark.',
+        'Add rice, stock, garlic and chicken.',
+        'Cover tightly and steam on low heat for 30 minutes.'
+      ]),
+  Recipe('Peanut Stew (Maafe)', 'African', '🥜', '50 min',
+      ['peanut butter', 'chicken', 'tomato', 'onion', 'sweet potato', 'garlic'],
+      ['peanuts'], ['Cozy', 'Stressed', 'Adventurous'], [
+        'Brown chicken with onion and garlic.',
+        'Add tomato and sweet potato chunks.',
+        'Stir in peanut butter thinned with water.',
+        'Simmer 30 minutes until thick.'
+      ]),
+  Recipe('Misir Wot (Ethiopian Lentils)', 'African', '🫘', '40 min',
+      ['lentils', 'onion', 'garlic', 'tomato', 'ginger'],
+      [], ['Healthy', 'Adventurous', 'Cozy'], [
+        'Slowly cook chopped onion until deeply soft.',
+        'Add garlic, ginger and tomato paste.',
+        'Add lentils and water, simmer 25 minutes.'
+      ]),
+  Recipe('Moroccan Chickpea Tagine', 'African', '🏺', '40 min',
+      ['chickpeas', 'tomato', 'onion', 'carrot', 'garlic', 'cumin'],
+      [], ['Healthy', 'Cozy', 'Happy'], [
+        'Sauté onion, garlic and cumin.',
+        'Add carrot, tomato and chickpeas with a splash of water.',
+        'Cover and simmer 25 minutes.'
+      ]),
+
+  // ───── TIKTOK / VIRAL ─────
+  Recipe('Marry Me Chicken', 'TikTok', '💍', '30 min',
+      ['chicken', 'sun-dried tomatoes', 'garlic', 'heavy cream', 'parmesan', 'chicken broth', 'thyme'],
+      ['dairy'], ['Cozy', 'Happy', 'Stressed'], [
+        'Season chicken and sear until golden, then set aside.',
+        'In the same pan, cook garlic and chopped sun-dried tomatoes for 1 minute.',
+        'Add broth, cream, thyme and parmesan; simmer until thick.',
+        'Return chicken to the sauce and cook 8 more minutes.'
+      ]),
+  Recipe('Creamy Chicken Alfredo', 'TikTok', '🍝', '30 min',
+      ['pasta', 'chicken', 'butter', 'heavy cream', 'parmesan', 'garlic'],
+      ['gluten', 'dairy'], ['Cozy', 'Stressed', 'Happy'], [
+        'Boil pasta. Pan-cook sliced chicken and set aside.',
+        'Melt butter, sauté garlic, add cream and simmer 3 minutes.',
+        'Stir in parmesan until silky.',
+        'Toss in pasta and chicken.'
+      ]),
+  Recipe('Rasta Pasta', 'TikTok', '🌈', '30 min',
+      ['pasta', 'chicken', 'bell pepper', 'onion', 'garlic', 'jerk seasoning', 'heavy cream', 'parmesan'],
+      ['gluten', 'dairy'], ['Adventurous', 'Happy', 'Cozy'], [
+        'Cook the pasta.',
+        'Sear chicken coated in jerk seasoning, then add sliced peppers, onion and garlic.',
+        'Pour in cream and parmesan, simmer 5 minutes.',
+        'Toss with the pasta.'
+      ]),
+  Recipe('Baked Feta Pasta', 'TikTok', '🍅', '35 min',
+      ['cherry tomatoes', 'feta', 'pasta', 'garlic', 'olive oil', 'basil'],
+      ['gluten', 'dairy'], ['Tired', 'Happy', 'Healthy'], [
+        'Heat oven to 200°C / 400°F.',
+        'Place feta in the middle of a dish, surround with tomatoes and garlic, drizzle with olive oil.',
+        'Bake 30 minutes until bursting.',
+        'Mash together, toss with cooked pasta and basil.'
+      ]),
+  Recipe('Garlic Butter Steak Bites', 'TikTok', '🥩', '15 min',
+      ['beef', 'butter', 'garlic', 'parsley', 'black pepper'],
+      ['dairy'], ['Happy', 'Stressed', 'Adventurous'], [
+        'Cube the beef and season with salt and pepper.',
+        'Sear in a very hot pan 2 minutes per side.',
+        'Add butter and garlic, baste 1 minute.',
+        'Sprinkle with parsley.'
+      ]),
+  Recipe('Viral Smashed Cucumber Salad', 'TikTok', '🥒', '10 min',
+      ['cucumber', 'soy sauce', 'rice vinegar', 'garlic', 'sesame oil', 'chili flakes'],
+      ['soy', 'sesame'], ['Healthy', 'Tired', 'Happy'], [
+        'Smash cucumbers with the flat of a knife and break into pieces.',
+        'Mix soy sauce, rice vinegar, sesame oil, garlic and chili flakes.',
+        'Toss and chill 10 minutes.'
+      ]),
+  Recipe('Birria Tacos', 'TikTok', '🌮', '2 hrs',
+      ['beef', 'tortilla', 'cheese', 'onion', 'garlic', 'chili', 'cumin'],
+      ['dairy'], ['Adventurous', 'Cozy', 'Happy'], [
+        'Simmer beef with chili, garlic, cumin and onion for 1.5 hours until tender.',
+        'Shred the beef.',
+        'Dip tortillas in the broth fat, fill with beef and cheese, and crisp in a pan.',
+        'Serve with a cup of the broth for dipping.'
+      ]),
+  Recipe('Smash Burger Tacos', 'TikTok', '🌯', '20 min',
+      ['beef', 'tortilla', 'cheese', 'onion', 'lettuce', 'pickles'],
+      ['dairy', 'gluten'], ['Happy', 'Stressed', 'Tired'], [
+        'Press a thin layer of beef onto a tortilla.',
+        'Flip beef-side down in a hot pan and cook 2 minutes.',
+        'Add cheese, fold, and top with onion, lettuce and pickles.'
+      ]),
+
+  // ───── AMERICAN / MEXICAN ─────
+  Recipe('Chicken Street Tacos', 'Mexican', '🌮', '25 min',
+      ['chicken', 'tortilla', 'onion', 'cilantro', 'lime', 'avocado'],
+      [], ['Happy', 'Adventurous', 'Healthy'], [
+        'Grill or pan-sear seasoned chicken and slice thin.',
+        'Warm the tortillas.',
+        'Fill with chicken, onion, cilantro and avocado, then squeeze lime over.'
+      ]),
+  Recipe('Fresh Guacamole', 'Mexican', '🥑', '10 min',
+      ['avocado', 'lime', 'onion', 'tomato', 'cilantro'],
+      [], ['Happy', 'Healthy', 'Tired'], [
+        'Mash avocados with lime juice and salt.',
+        'Fold in finely chopped onion, tomato and cilantro.'
+      ]),
+  Recipe('Canadian Poutine', 'American', '🍟', '40 min',
+      ['potato', 'cheese', 'beef broth', 'butter', 'flour'],
+      ['dairy', 'gluten'], ['Cozy', 'Stressed', 'Happy'], [
+        'Cut potatoes into fries and bake or fry until crisp.',
+        'Make gravy: melt butter, whisk in flour, then add broth and simmer until thick.',
+        'Top fries with cheese curds and pour hot gravy over.'
+      ]),
+
+  // ───── COLOMBIAN ─────
+  Recipe('Colombian Arepas', 'Colombian', '🫓', '20 min',
+      ['corn flour', 'cheese', 'butter', 'water'],
+      ['dairy'], ['Cozy', 'Tired', 'Happy'], [
+        'Mix corn flour with warm salted water into a soft dough.',
+        'Shape into discs and cook on a griddle 5 minutes per side.',
+        'Split and fill with butter and cheese.'
+      ]),
+  Recipe('Bandeja Paisa (Simple)', 'Colombian', '🍽️', '60 min',
+      ['rice', 'red beans', 'beef', 'egg', 'plantain', 'avocado'],
+      ['egg'], ['Adventurous', 'Happy', 'Cozy'], [
+        'Simmer the beans until soft and cook the rice.',
+        'Fry sliced plantain until golden.',
+        'Pan-cook the beef and fry an egg.',
+        'Plate everything with sliced avocado.'
+      ]),
+  Recipe('Ajiaco Bogotano', 'Colombian', '🍲', '60 min',
+      ['chicken', 'potato', 'corn', 'cream', 'avocado', 'cilantro'],
+      ['dairy'], ['Cozy', 'Stressed', 'Tired'], [
+        'Simmer chicken with potatoes and corn until the potatoes break down and thicken the soup.',
+        'Shred the chicken and return it to the pot.',
+        'Serve topped with cream, avocado and cilantro.'
+      ]),
+  Recipe('Colombian Empanadas', 'Colombian', '🥟', '45 min',
+      ['corn flour', 'beef', 'potato', 'onion', 'garlic', 'cumin'],
+      [], ['Happy', 'Adventurous', 'Cozy'], [
+        'Cook beef, diced potato, onion, garlic and cumin into a filling.',
+        'Make dough from corn flour and water, flatten into circles.',
+        'Fill, fold and fry until crisp.'
+      ]),
+
+  // ───── SOUTH AMERICAN ─────
+  Recipe('Peruvian Lomo Saltado', 'South American', '🥘', '25 min',
+      ['beef', 'onion', 'tomato', 'potato', 'soy sauce', 'garlic', 'cilantro'],
+      ['soy'], ['Adventurous', 'Happy', 'Stressed'], [
+        'Fry potatoes into fries.',
+        'Stir-fry beef strips in a very hot wok with garlic.',
+        'Add onion, tomato and soy sauce, toss 2 minutes.',
+        'Mix in the fries and cilantro, serve with rice.'
+      ]),
+  Recipe('Peruvian Ceviche', 'South American', '🐟', '20 min',
+      ['fish', 'lime', 'onion', 'cilantro', 'chili', 'sweet potato'],
+      ['fish'], ['Healthy', 'Happy', 'Adventurous'], [
+        'Cube very fresh fish and cover with lime juice.',
+        'Add thin red onion, chili and cilantro; rest 10 minutes.',
+        'Serve with slices of cooked sweet potato.'
+      ]),
+  Recipe('Brazilian Feijoada (Simple)', 'South American', '🫘', '90 min',
+      ['black beans', 'pork', 'onion', 'garlic', 'orange', 'rice'],
+      [], ['Cozy', 'Stressed', 'Happy'], [
+        'Brown pork with onion and garlic.',
+        'Add soaked black beans and water, simmer 1 hour.',
+        'Serve over rice with orange slices.'
+      ]),
+  Recipe('Argentine Chimichurri Steak', 'South American', '🥩', '25 min',
+      ['beef', 'parsley', 'garlic', 'olive oil', 'vinegar', 'oregano'],
+      [], ['Happy', 'Adventurous', 'Healthy'], [
+        'Chop parsley, garlic and oregano; mix with olive oil and vinegar.',
+        'Season and grill the steak to your liking.',
+        'Rest, slice, and spoon chimichurri over the top.'
+      ]),
+
+  // ───── CARIBBEAN ─────
+  Recipe('Caribbean Rice & Beans', 'Caribbean', '🍚', '40 min',
+      ['rice', 'kidney beans', 'coconut milk', 'onion', 'garlic', 'thyme'],
+      [], ['Cozy', 'Happy', 'Healthy'], [
+        'Sauté onion and garlic, add rice and thyme.',
+        'Pour in coconut milk, a little water and the beans.',
+        'Cover and cook 20 minutes on low heat.'
+      ]),
+  Recipe('Mango Lime Chicken', 'Caribbean', '🥭', '30 min',
+      ['chicken', 'mango', 'lime', 'onion', 'bell pepper', 'garlic'],
+      [], ['Happy', 'Healthy', 'Adventurous'], [
+        'Pan-sear seasoned chicken and rest.',
+        'Cook onion, pepper and garlic, then add chopped mango and lime juice.',
+        'Spoon the mango salsa over the chicken.'
+      ]),
+  Recipe('Sweet Fried Plantains', 'Caribbean', '🍌', '15 min',
+      ['plantain', 'butter', 'cinnamon'],
+      ['dairy'], ['Happy', 'Cozy', 'Tired'], [
+        'Slice very ripe plantains on a slant.',
+        'Fry in butter 3 minutes per side until caramelized.',
+        'Dust with cinnamon.'
+      ]),
+
+  // ───── JAMAICAN ─────
+  Recipe('Jamaican Jerk Chicken', 'Jamaican', '🍗', '60 min',
+      ['chicken', 'jerk seasoning', 'lime', 'garlic', 'onion', 'thyme', 'soy sauce'],
+      ['soy'], ['Adventurous', 'Happy', 'Cozy'], [
+        'Marinate chicken in jerk seasoning, lime, garlic, onion, thyme and soy sauce for at least 1 hour.',
+        'Grill or roast at 200°C / 400°F for 40 minutes, turning once.'
+      ]),
+  Recipe('Rice and Peas', 'Jamaican', '🍛', '40 min',
+      ['rice', 'kidney beans', 'coconut milk', 'thyme', 'garlic', 'onion'],
+      [], ['Cozy', 'Happy'], [
+        'Simmer beans with coconut milk, thyme, garlic and onion for 5 minutes.',
+        'Add rice and water, cover and cook 20 minutes.'
+      ]),
+  Recipe('Jamaican Curry Chicken', 'Jamaican', '🍛', '45 min',
+      ['chicken', 'curry powder', 'potato', 'onion', 'garlic', 'thyme'],
+      [], ['Cozy', 'Adventurous', 'Stressed'], [
+        'Season chicken with curry powder and brown in a pot.',
+        'Add onion, garlic, thyme and potatoes with water.',
+        'Simmer 30 minutes until thick.'
+      ]),
+
+  // ───── HAITIAN ─────
+  Recipe('Haitian Griot', 'Haitian', '🍖', '90 min',
+      ['pork', 'orange', 'lime', 'garlic', 'onion', 'scotch bonnet', 'thyme'],
+      [], ['Adventurous', 'Happy', 'Cozy'], [
+        'Marinate pork cubes in orange, lime, garlic, onion, scotch bonnet and thyme.',
+        'Simmer in the marinade until tender.',
+        'Fry until crispy and golden. Serve with pikliz.'
+      ]),
+  Recipe('Pikliz (Haitian Slaw)', 'Haitian', '🥬', '15 min',
+      ['cabbage', 'carrot', 'scotch bonnet', 'vinegar', 'onion', 'lime'],
+      [], ['Adventurous', 'Healthy'], [
+        'Shred cabbage and carrot, slice onion and pepper.',
+        'Cover with vinegar and lime juice and pack into a jar.',
+        'Rest at least 1 hour before serving.'
+      ]),
+  Recipe('Diri ak Pwa (Haitian Rice & Beans)', 'Haitian', '🍚', '45 min',
+      ['rice', 'black beans', 'onion', 'garlic', 'thyme'],
+      [], ['Cozy', 'Tired', 'Happy'], [
+        'Simmer beans with onion, garlic and thyme.',
+        'Blend half the beans to a sauce, then cook the rice in the bean liquid.',
+        'Stir in the remaining beans.'
+      ]),
+
+  // ───── DOMINICAN ─────
+  Recipe('Mangú', 'Dominican', '🍌', '25 min',
+      ['plantain', 'butter', 'onion', 'vinegar', 'egg', 'cheese'],
+      ['dairy', 'egg'], ['Cozy', 'Tired', 'Happy'], [
+        'Boil green plantains until very soft.',
+        'Mash with butter and a little cooking water until smooth.',
+        'Quick-pickle sliced onion in vinegar and heap it on top.',
+        'Serve with fried egg and fried cheese (los tres golpes).'
+      ]),
+  Recipe('La Bandera Dominicana', 'Dominican', '🇩🇴', '60 min',
+      ['rice', 'red beans', 'chicken', 'plantain', 'onion', 'garlic', 'tomato'],
+      [], ['Happy', 'Cozy', 'Healthy'], [
+        'Stew chicken with onion, garlic and tomato.',
+        'Simmer red beans with garlic until saucy.',
+        'Cook white rice and fry plantain slices.',
+        'Plate rice, beans, chicken and plantain together.'
+      ]),
+  Recipe('Dominican Sancocho', 'Dominican', '🍲', '90 min',
+      ['chicken', 'yuca', 'plantain', 'potato', 'corn', 'onion', 'garlic', 'cilantro'],
+      [], ['Cozy', 'Stressed', 'Tired'], [
+        'Brown chicken with onion and garlic.',
+        'Add water, then root vegetables, plantain and corn.',
+        'Simmer 1 hour until thick, finish with cilantro.'
+      ]),
+
+  // ───── PUERTO RICAN ─────
+  Recipe('Mofongo', 'Puerto Rican', '🥑', '30 min',
+      ['plantain', 'garlic', 'olive oil', 'bacon', 'chicken broth'],
+      [], ['Cozy', 'Happy', 'Adventurous'], [
+        'Slice green plantains and fry until golden and tender.',
+        'Mash in a bowl with garlic, olive oil and crispy bacon.',
+        'Shape into a dome and serve with warm broth on the side.'
+      ]),
+  Recipe('Arroz con Gandules', 'Puerto Rican', '🍚', '50 min',
+      ['rice', 'pigeon peas', 'onion', 'bell pepper', 'garlic', 'cilantro', 'tomato'],
+      [], ['Cozy', 'Happy', 'Healthy'], [
+        'Make sofrito: blend onion, pepper, garlic and cilantro.',
+        'Fry sofrito with tomato, add rice and pigeon peas.',
+        'Add water, cover and cook 20 minutes.'
+      ]),
+
+  // ───── EGYPTIAN ─────
+  Recipe('Koshari', 'Egyptian', '🍝', '50 min',
+      ['rice', 'lentils', 'pasta', 'chickpeas', 'tomato', 'onion', 'garlic', 'cumin'],
+      ['gluten'], ['Cozy', 'Healthy', 'Tired'], [
+        'Cook rice, lentils and pasta separately.',
+        'Simmer a garlicky cumin tomato sauce.',
+        'Fry sliced onion until crispy.',
+        'Layer grains, chickpeas and sauce, then top with onions.'
+      ]),
+  Recipe('Ful Medames', 'Egyptian', '🫘', '20 min',
+      ['fava beans', 'garlic', 'lemon', 'olive oil', 'cumin', 'tomato'],
+      [], ['Healthy', 'Tired', 'Cozy'], [
+        'Warm the fava beans and lightly mash.',
+        'Stir in garlic, lemon juice, cumin and olive oil.',
+        'Top with chopped tomato.'
+      ]),
+  Recipe("Ta'ameya (Egyptian Falafel)", 'Egyptian', '🧆', '35 min',
+      ['fava beans', 'onion', 'garlic', 'parsley', 'cumin', 'sesame'],
+      ['sesame'], ['Adventurous', 'Healthy', 'Happy'], [
+        'Blend soaked fava beans with onion, garlic, parsley and cumin into a thick paste.',
+        'Shape into patties and roll in sesame seeds.',
+        'Fry until deep golden.'
+      ]),
+
+  // ───── GREEK ─────
+  Recipe('Chicken Souvlaki', 'Greek', '🍢', '30 min',
+      ['chicken', 'lemon', 'garlic', 'olive oil', 'oregano', 'yogurt'],
+      ['dairy'], ['Happy', 'Healthy', 'Adventurous'], [
+        'Marinate chicken cubes in lemon, garlic, olive oil and oregano.',
+        'Thread onto skewers and grill 10 minutes, turning.',
+        'Serve with yogurt sauce.'
+      ]),
+  Recipe('Greek Moussaka', 'Greek', '🍆', '90 min',
+      ['eggplant', 'beef', 'tomato', 'onion', 'potato', 'milk', 'butter', 'flour'],
+      ['dairy', 'gluten'], ['Cozy', 'Stressed', 'Adventurous'], [
+        'Roast eggplant and potato slices.',
+        'Cook beef with onion and tomato into a rich sauce.',
+        'Make béchamel from butter, flour and milk.',
+        'Layer vegetables, meat and béchamel, then bake 40 minutes.'
+      ]),
+  Recipe('Spanakopita', 'Greek', '🥬', '60 min',
+      ['spinach', 'feta', 'egg', 'onion', 'phyllo', 'olive oil'],
+      ['dairy', 'egg', 'gluten'], ['Cozy', 'Healthy', 'Happy'], [
+        'Cook spinach and onion, then mix with feta and egg.',
+        'Layer phyllo sheets brushed with olive oil in a dish.',
+        'Add filling, cover with more phyllo, and bake until golden.'
+      ]),
+  Recipe('Greek Lemon Potatoes', 'Greek', '🥔', '50 min',
+      ['potato', 'lemon', 'olive oil', 'garlic', 'oregano'],
+      [], ['Cozy', 'Tired', 'Healthy'], [
+        'Cut potatoes into wedges and toss with lemon, olive oil, garlic and oregano.',
+        'Roast at 200°C / 400°F for 45 minutes, adding a splash of water halfway.'
+      ]),
+
+  // ───── CHINESE ─────
+  Recipe('Kung Pao Chicken', 'Chinese', '🌶️', '25 min',
+      ['chicken', 'peanuts', 'chili', 'garlic', 'soy sauce', 'spring onion', 'ginger'],
+      ['peanuts', 'soy'], ['Adventurous', 'Happy', 'Stressed'], [
+        'Stir-fry diced chicken until golden.',
+        'Add chili, garlic and ginger, then soy sauce.',
+        'Toss in peanuts and spring onion.'
+      ]),
+  Recipe('Mapo Tofu', 'Chinese', '🥘', '25 min',
+      ['tofu', 'beef', 'chili', 'garlic', 'ginger', 'soy sauce', 'spring onion'],
+      ['soy'], ['Adventurous', 'Cozy', 'Stressed'], [
+        'Brown minced beef with garlic, ginger and chili.',
+        'Add soy sauce and a splash of water.',
+        'Add cubed tofu and simmer 8 minutes. Top with spring onion.'
+      ]),
+  Recipe('Tomato Egg Stir-Fry', 'Chinese', '🍅', '10 min',
+      ['egg', 'tomato', 'sugar', 'spring onion'],
+      ['egg'], ['Tired', 'Cozy', 'Happy'], [
+        'Scramble eggs softly and set aside.',
+        'Cook tomato wedges with a pinch of sugar until saucy.',
+        'Return eggs, toss and top with spring onion.'
+      ]),
+  Recipe('Beef and Broccoli', 'Chinese', '🥦', '20 min',
+      ['beef', 'broccoli', 'garlic', 'ginger', 'soy sauce', 'cornstarch'],
+      ['soy'], ['Healthy', 'Happy', 'Tired'], [
+        'Coat sliced beef in cornstarch and sear in a hot wok.',
+        'Add garlic, ginger and broccoli florets.',
+        'Pour in soy sauce and a splash of water, toss until glossy.'
+      ]),
+
+  // ───── KOREAN ─────
+  Recipe('Bibimbap', 'Korean', '🍚', '35 min',
+      ['rice', 'beef', 'egg', 'carrot', 'spinach', 'mushroom', 'gochujang', 'sesame oil'],
+      ['egg', 'soy', 'sesame'], ['Healthy', 'Happy', 'Adventurous'], [
+        'Cook rice. Sauté carrot, spinach, mushroom and beef separately.',
+        'Fry an egg.',
+        'Arrange everything over the rice, add gochujang and sesame oil, and mix.'
+      ]),
+  Recipe('Kimchi Fried Rice', 'Korean', '🥘', '15 min',
+      ['rice', 'kimchi', 'egg', 'spring onion', 'sesame oil', 'soy sauce'],
+      ['egg', 'soy', 'sesame'], ['Tired', 'Stressed', 'Cozy'], [
+        'Fry chopped kimchi in a hot pan until fragrant.',
+        'Add rice, soy sauce and sesame oil; stir-fry 4 minutes.',
+        'Top with a fried egg and spring onion.'
+      ]),
+  Recipe('Beef Bulgogi', 'Korean', '🥩', '30 min',
+      ['beef', 'soy sauce', 'garlic', 'sugar', 'sesame oil', 'onion'],
+      ['soy', 'sesame'], ['Happy', 'Adventurous', 'Cozy'], [
+        'Marinate thin beef slices in soy sauce, sugar, garlic and sesame oil.',
+        'Sear with onion in a very hot pan.',
+        'Serve with rice and lettuce wraps.'
+      ]),
+  Recipe('Tteokbokki', 'Korean', '🍢', '20 min',
+      ['rice cakes', 'gochujang', 'spring onion', 'garlic', 'sugar'],
+      ['soy', 'gluten'], ['Stressed', 'Cozy', 'Adventurous'], [
+        'Simmer water with gochujang, garlic and sugar.',
+        'Add rice cakes and cook 10 minutes until soft and saucy.',
+        'Top with spring onion.'
+      ]),
+
+  // ───── FILIPINO ─────
+  Recipe('Chicken Adobo', 'Filipino', '🍗', '45 min',
+      ['chicken', 'soy sauce', 'vinegar', 'garlic', 'bay leaves', 'black pepper'],
+      ['soy'], ['Cozy', 'Tired', 'Happy'], [
+        'Combine chicken, soy sauce, vinegar, garlic, bay leaves and pepper in a pot.',
+        'Simmer 30 minutes until tender.',
+        'Reduce the sauce until glossy and serve over rice.'
+      ]),
+  Recipe('Pancit Canton', 'Filipino', '🍜', '30 min',
+      ['noodles', 'chicken', 'cabbage', 'carrot', 'soy sauce', 'garlic', 'onion'],
+      ['gluten', 'soy'], ['Happy', 'Tired', 'Healthy'], [
+        'Sauté garlic, onion and chicken.',
+        'Add carrot and cabbage, then soy sauce and a little water.',
+        'Toss in the noodles until the liquid is absorbed.'
+      ]),
+  Recipe('Pork Sinigang', 'Filipino', '🍲', '60 min',
+      ['pork', 'tamarind', 'tomato', 'onion', 'spinach', 'fish sauce'],
+      ['fish'], ['Cozy', 'Stressed', 'Healthy'], [
+        'Simmer pork with onion and tomato until tender.',
+        'Add tamarind and fish sauce for the sour broth.',
+        'Add spinach in the last 2 minutes.'
+      ]),
+  Recipe('Lumpia', 'Filipino', '🥢', '40 min',
+      ['pork', 'carrot', 'onion', 'garlic', 'spring roll wrappers', 'soy sauce'],
+      ['gluten', 'soy'], ['Happy', 'Adventurous'], [
+        'Mix minced pork, grated carrot, onion, garlic and soy sauce.',
+        'Roll tightly in wrappers.',
+        'Fry until golden and crisp.'
+      ]),
+];
+
+class Store {
+  final String name, note;
+  final double km;
+  final List<String> stock;
+  const Store(this.name, this.note, this.km, this.stock);
+}
+
+// REAL APP: replace with Google Places "nearbySearch" (type: supermarket) + the geolocator package.
+const stores = <Store>[
+  Store('Fresh Corner Market', 'Open until 10 PM', 0.4, [
+    'tomato', 'onion', 'carrot', 'potato', 'lettuce', 'cucumber', 'egg',
+    'milk', 'butter', 'cheese', 'bell pepper', 'lemon', 'garlic', 'chicken'
+  ]),
+  Store('Green Basket', 'Open until 9 PM', 1.2, [
+    'rice', 'pasta', 'flour', 'sugar', 'bun', 'beef', 'chicken', 'bbq sauce',
+    'olive oil', 'lettuce', 'tomato'
+  ]),
+  Store('Global Foods Asian & African', 'Open until 8 PM', 2.8, [
+    'noodles', 'soy sauce', 'tofu', 'miso', 'ginger', 'spring onion',
+    'mushroom', 'peanut butter', 'lime', 'sweet potato', 'lentils', 'rice',
+    'garlic'
+  ]),
+  Store('Mediterranean Deli', 'Open until 7 PM', 3.5, [
+    'feta', 'olives', 'olive oil', 'chickpeas', 'tahini', 'cumin', 'lemon',
+    'cucumber'
+  ]),
+  Store('Mi Tierra Latin & Caribbean Market', 'Open until 9 PM', 1.8, [
+    'plantain', 'black beans', 'red beans', 'kidney beans', 'pigeon peas',
+    'corn flour', 'avocado', 'cilantro', 'rice', 'coconut milk',
+    'jerk seasoning', 'curry powder', 'thyme', 'garlic', 'yuca', 'corn',
+    'scotch bonnet', 'tortilla', 'mango', 'orange', 'cabbage', 'vinegar'
+  ]),
+  Store('Seoul & Manila Mart', 'Open until 8 PM', 3.1, [
+    'kimchi', 'gochujang', 'rice cakes', 'sesame oil', 'rice vinegar',
+    'soy sauce', 'tamarind', 'fish sauce', 'bay leaves', 'spring roll wrappers',
+    'noodles', 'spinach', 'broccoli', 'pork', 'cornstarch'
+  ]),
+  Store('Nile Market (Egyptian & Greek)', 'Open until 8 PM', 4.2, [
+    'fava beans', 'lentils', 'chickpeas', 'feta', 'phyllo', 'eggplant',
+    'olives', 'yogurt', 'oregano', 'parsley', 'cumin', 'sun-dried tomatoes'
+  ]),
+  Store('MegaMart', 'Open 24 hours', 6.0, [
+    'rice', 'pasta', 'flour', 'egg', 'milk', 'beef', 'chicken', 'cheese',
+    'tomato', 'onion', 'potato', 'noodles', 'lentils', 'chickpeas'
+  ]),
+];
+
+// ───────────────────────── STATE ─────────────────────────
+class AppState extends ChangeNotifier {
+  final List<String> ingredients = [];
+  final Set<String> allergies = {};
+  final List<String> shopping = [];
+  String mood = 'Happy';
+  String cuisine = 'All';
+  bool cameraEnabled = true;
+  bool flash = false;
+  bool autoDetect = true;
+  double radiusKm = 5;
+
+  void addIngredient(String s) {
+    final v = s.trim().toLowerCase();
+    if (v.isEmpty || ingredients.contains(v)) return;
+    ingredients.add(v);
+    notifyListeners();
+  }
+
+  void removeIngredient(String s) {
+    ingredients.remove(s);
+    notifyListeners();
+  }
+
+  void toggleAllergy(String a) {
+    allergies.contains(a) ? allergies.remove(a) : allergies.add(a);
+    notifyListeners();
+  }
+
+  void addShopping(List<String> items) {
+    for (final i in items) {
+      if (!shopping.contains(i)) shopping.add(i);
+    }
+    notifyListeners();
+  }
+
+  void removeShopping(String s) {
+    shopping.remove(s);
+    notifyListeners();
+  }
+
+  void update(void Function() fn) {
+    fn();
+    notifyListeners();
+  }
+}
+
+final appState = AppState();
+
+// ───────────────────────── ENGINE ─────────────────────────
+bool same(String a, String b) => a.contains(b) || b.contains(a);
+
+class Match {
+  final Recipe recipe;
+  final List<String> have, missing;
+  final double score;
+  Match(this.recipe, this.have, this.missing, this.score);
+}
+
+Match matchRecipe(Recipe r, AppState s) {
+  final have = <String>[], missing = <String>[];
+  for (final ing in r.ingredients) {
+    s.ingredients.any((u) => same(u, ing)) ? have.add(ing) : missing.add(ing);
+  }
+  var score = have.length / r.ingredients.length;
+  if (r.moods.contains(s.mood)) score += 0.15;
+  return Match(r, have, missing, score);
+}
+
+List<Match> findRecipes(AppState s) {
+  final out = <Match>[];
+  for (final r in recipes) {
+    if (s.cuisine != 'All' && r.cuisine != s.cuisine) continue;
+    if (r.allergens.any(s.allergies.contains)) continue; // allergy safe
+    final m = matchRecipe(r, s);
+    if (s.ingredients.isNotEmpty && m.have.isEmpty) continue;
+    out.add(m);
+  }
+  out.sort((a, b) => b.score.compareTo(a.score));
+  return out;
+}
+
+// "AI" recipe maker.
+// REAL APP: call an LLM here (e.g. Claude or Gemini API) through YOUR OWN backend/cloud function
+// with the ingredients, allergies, mood and cuisine, and ask for JSON. Never put an API key inside the app.
+class AiService {
+  static final _rng = Random();
+
+  static const Map<String, Map<String, String?>> _seasonings = {
+    'TikTok': {'garlic': null, 'parmesan': 'dairy', 'chili flakes': null, 'butter': 'dairy'},
+    'American': {'butter': 'dairy', 'garlic': null, 'paprika': null, 'black pepper': null},
+    'Mexican': {'cumin': null, 'lime': null, 'chili': null, 'cilantro': null},
+    'Colombian': {'cumin': null, 'garlic': null, 'cilantro': null, 'lime': null},
+    'South American': {'garlic': null, 'cilantro': null, 'lime': null, 'chili': null},
+    'Caribbean': {'thyme': null, 'lime': null, 'garlic': null, 'allspice': null},
+    'Jamaican': {'jerk seasoning': null, 'thyme': null, 'garlic': null, 'soy sauce': 'soy'},
+    'Haitian': {'thyme': null, 'lime': null, 'garlic': null, 'scotch bonnet': null},
+    'Dominican': {'oregano': null, 'garlic': null, 'cilantro': null, 'vinegar': null},
+    'Puerto Rican': {'adobo': null, 'garlic': null, 'cilantro': null, 'olive oil': null},
+    'African': {'chili': null, 'garlic': null, 'ginger': null, 'curry powder': null},
+    'Egyptian': {'cumin': null, 'garlic': null, 'lemon': null, 'coriander': null},
+    'Mediterranean': {'olive oil': null, 'lemon': null, 'garlic': null, 'oregano': null},
+    'Greek': {'olive oil': null, 'lemon': null, 'oregano': null, 'feta': 'dairy'},
+    'Asian': {'ginger': null, 'garlic': null, 'soy sauce': 'soy', 'sesame oil': 'sesame'},
+    'Chinese': {'ginger': null, 'garlic': null, 'soy sauce': 'soy', 'spring onion': null},
+    'Korean': {'gochujang': 'soy', 'garlic': null, 'sesame oil': 'sesame', 'spring onion': null},
+    'Filipino': {'garlic': null, 'vinegar': null, 'soy sauce': 'soy', 'black pepper': null},
+  };
+  static const _moodWord = {
+    'Happy': 'Bright',
+    'Tired': 'Easy One-Pan',
+    'Stressed': 'Comforting',
+    'Cozy': 'Warm',
+    'Adventurous': 'Bold',
+    'Healthy': 'Light',
+  };
+
+  static Future<Recipe> generate(AppState s) async {
+    await Future.delayed(const Duration(seconds: 2)); // pretend to think
+    final cuisine = s.cuisine == 'All'
+        ? cuisineEmoji.keys.elementAt(_rng.nextInt(cuisineEmoji.length))
+        : s.cuisine;
+    final base = s.ingredients.isEmpty
+        ? ['rice', 'tomato', 'onion']
+        : List<String>.from(s.ingredients);
+    final seasonings = <String>[];
+    _seasonings[cuisine]!.forEach((name, allergen) {
+      if (allergen == null || !s.allergies.contains(allergen)) {
+        seasonings.add(name);
+      }
+    });
+    final main = base.first[0].toUpperCase() + base.first.substring(1);
+    final dish = ['Skillet', 'Bowl', 'Stew', 'Bake'][_rng.nextInt(4)];
+    final name = '${_moodWord[s.mood]} $cuisine-Style $main $dish';
+    return Recipe(name, cuisine, cuisineEmoji[cuisine]!, '30 min',
+        [...base, ...seasonings.take(3)], const [], [s.mood], [
+      'Prep: wash and chop ${base.join(', ')}.',
+      'Heat oil in a pan and cook the firmest ingredients first.',
+      'Add ${seasonings.take(3).join(', ')} and stir for 1 minute.',
+      'Add the softer ingredients with a splash of water and simmer 15 minutes.',
+      'Taste, adjust the salt, and serve hot.',
+    ]);
+  }
+}
+
+// ───────────────────────── SHELL ─────────────────────────
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  int index = 0;
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomePage(onFind: () => setState(() => index = 1)),
+      const ResultsPage(),
+      const GroceriesPage(),
+      const SettingsPage(),
+    ];
+    return Scaffold(
+      body: SafeArea(child: IndexedStack(index: index, children: pages)),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (i) => setState(() => index = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.kitchen_outlined), selectedIcon: Icon(Icons.kitchen), label: 'Fridge'),
+          NavigationDestination(icon: Icon(Icons.restaurant_menu_outlined), selectedIcon: Icon(Icons.restaurant_menu), label: 'Recipes'),
+          NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'Groceries'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── HOME ─────────────────────────
+class HomePage extends StatefulWidget {
+  final VoidCallback onFind;
+  const HomePage({super.key, required this.onFind});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final controller = TextEditingController();
+
+  void add() {
+    appState.addIngredient(controller.text);
+    controller.clear();
+  }
+
+  Widget section(String t) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(children: [
+            const HungerLogo(size: 52),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+              Text('Hunger', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: kRed)),
+              Text('Cook anything, from anywhere', style: TextStyle(color: Colors.black54)),
+            ]),
+          ]),
+          section("What's in your fridge?"),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                onSubmitted: (_) => add(),
+                decoration: InputDecoration(
+                  hintText: 'e.g. chicken, rice, tomato',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  suffixIcon: IconButton(icon: const Icon(Icons.add_circle, color: kRed), onPressed: add),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            IconButton.filled(
+              style: IconButton.styleFrom(backgroundColor: kRed, minimumSize: const Size(52, 52)),
+              icon: const Icon(Icons.camera_alt),
+              tooltip: 'Scan your fridge',
+              onPressed: () {
+                if (!appState.cameraEnabled) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Camera is off. Turn it on in Settings.')));
+                  return;
+                }
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const CameraScreen()));
+              },
+            ),
+          ]),
+          const SizedBox(height: 10),
+          if (appState.ingredients.isEmpty)
+            const Text('Add ingredients or scan your fridge with the camera.',
+                style: TextStyle(color: Colors.black45))
+          else
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final i in appState.ingredients)
+                InputChip(label: Text(i), onDeleted: () => appState.removeIngredient(i)),
+            ]),
+          section('Allergies'),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final a in allergyOptions)
+              FilterChip(
+                label: Text(a),
+                selected: appState.allergies.contains(a),
+                selectedColor: kRed.withOpacity(0.25),
+                onSelected: (_) => appState.toggleAllergy(a),
+              ),
+          ]),
+          section('Your mood'),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final e in moods.entries)
+              ChoiceChip(
+                label: Text('${e.value} ${e.key}'),
+                selected: appState.mood == e.key,
+                selectedColor: kRed.withOpacity(0.25),
+                onSelected: (_) => appState.update(() => appState.mood = e.key),
+              ),
+          ]),
+          section('Cuisine'),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final c in cuisines)
+              ChoiceChip(
+                label: Text(c == 'All' ? '🌍 All' : '${cuisineEmoji[c]} $c'),
+                selected: appState.cuisine == c,
+                selectedColor: kRed.withOpacity(0.25),
+                onSelected: (_) => appState.update(() => appState.cuisine = c),
+              ),
+          ]),
+          const SizedBox(height: 28),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+                backgroundColor: kRed,
+                padding: const EdgeInsets.symmetric(vertical: 16)),
+            onPressed: widget.onFind,
+            icon: const Icon(Icons.search),
+            label: const Text('Find my recipes', style: TextStyle(fontSize: 17)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── CAMERA ─────────────────────────
+// REAL APP: use the `camera` or `image_picker` package to take the photo, then send it to a
+// vision model (Claude / Gemini / Google ML Kit) and parse the ingredient list it returns.
+class CameraScreen extends StatefulWidget {
+  const CameraScreen({super.key});
+  @override
+  State<CameraScreen> createState() => _CameraScreenState();
+}
+
+class _CameraScreenState extends State<CameraScreen> {
+  bool busy = false;
+  List<String> found = [];
+  static const pool = [
+    'tomato', 'onion', 'egg', 'milk', 'chicken', 'rice', 'carrot', 'garlic',
+    'cheese', 'potato', 'lemon', 'bell pepper', 'tofu', 'lentils', 'chickpeas',
+    'cucumber', 'butter', 'ginger'
+  ];
+
+  Future<void> capture() async {
+    setState(() {
+      busy = true;
+      found = [];
+    });
+    await Future.delayed(const Duration(seconds: 2)); // pretend AI analyses the photo
+    final list = List<String>.from(pool)..shuffle();
+    found = list.take(5).toList();
+    if (appState.autoDetect) {
+      for (final f in found) {
+        appState.addIngredient(f);
+      }
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text('Scan your fridge'),
+        actions: [
+          IconButton(
+            icon: Icon(appState.flash ? Icons.flash_on : Icons.flash_off),
+            onPressed: () => setState(() => appState.flash = !appState.flash),
+          ),
+        ],
+      ),
+      body: Column(children: [
+        Expanded(
+          child: Center(
+            child: Container(
+              margin: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade900,
+                border: Border.all(color: kRed, width: 3),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Center(
+                child: busy
+                    ? Column(mainAxisSize: MainAxisSize.min, children: const [
+                        CircularProgressIndicator(color: kRed),
+                        SizedBox(height: 16),
+                        Text('AI is detecting ingredients…', style: TextStyle(color: Colors.white)),
+                      ])
+                    : found.isEmpty
+                        ? const Text('Point at your fridge or ingredients\n(camera preview is simulated in DartPad)',
+                            textAlign: TextAlign.center, style: TextStyle(color: Colors.white54))
+                        : Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              const Text('Detected:', style: TextStyle(color: Colors.white, fontSize: 18)),
+                              const SizedBox(height: 12),
+                              Wrap(spacing: 8, runSpacing: 8, children: [
+                                for (final f in found) Chip(label: Text(f)),
+                              ]),
+                              const SizedBox(height: 16),
+                              if (appState.autoDetect)
+                                const Text('Added to your fridge ✓', style: TextStyle(color: Colors.greenAccent))
+                              else
+                                FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: kRed),
+                                  onPressed: () {
+                                    for (final f in found) {
+                                      appState.addIngredient(f);
+                                    }
+                                    Navigator.pop(context);
+                                  },
+                                  child: const Text('Add all to fridge'),
+                                ),
+                            ]),
+                          ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 32),
+          child: GestureDetector(
+            onTap: busy ? null : capture,
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(color: kRed, width: 6),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── RECIPES ─────────────────────────
+class ResultsPage extends StatelessWidget {
+  const ResultsPage({super.key});
+
+  Future<void> askAi(BuildContext context) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(children: [
+          CircularProgressIndicator(color: kRed),
+          SizedBox(width: 20),
+          Expanded(child: Text('AI is creating a recipe for you…')),
+        ]),
+      ),
+    );
+    final r = await AiService.generate(appState);
+    if (!context.mounted) return;
+    Navigator.pop(context);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => RecipePage(matchRecipe(r, appState))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final results = findRecipes(appState);
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text('Recipes for you', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: kRed)),
+            Text(
+              '${moods[appState.mood]} ${appState.mood} • ${appState.cuisine}'
+              '${appState.allergies.isEmpty ? '' : ' • no ${appState.allergies.join(', ')}'}',
+              style: const TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: kRed, side: const BorderSide(color: kRed),
+                  padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () => askAi(context),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Ask AI to invent a recipe'),
+            ),
+            const SizedBox(height: 14),
+            if (results.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 40),
+                child: Text('No matches. Add more ingredients, change cuisine, or ask the AI.',
+                    textAlign: TextAlign.center),
+              ),
+            for (final m in results)
+              Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(14),
+                  leading: Text(m.recipe.emoji, style: const TextStyle(fontSize: 38)),
+                  title: Text(m.recipe.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('${m.recipe.cuisine} • ${m.recipe.time}\n'
+                      'You have m.have.length/{m.recipe.ingredients.length} ingredients'),
+                  isThreeLine: true,
+                  trailing: Text('${(min(1.0, m.have.length / m.recipe.ingredients.length) * 100).round()}%',
+                      style: const TextStyle(color: kRed, fontWeight: FontWeight.w900, fontSize: 18)),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecipePage(m))),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class RecipePage extends StatelessWidget {
+  final Match m;
+  const RecipePage(this.m, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final r = m.recipe;
+    return Scaffold(
+      appBar: AppBar(title: Text(r.name)),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Center(child: Text(r.emoji, style: const TextStyle(fontSize: 90))),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+            Chip(label: Text(r.cuisine)),
+            Chip(label: Text('⏱ ${r.time}')),
+            for (final a in r.allergens) Chip(label: Text('contains $a'), backgroundColor: Colors.amber.shade100),
+          ]),
+          const SizedBox(height: 16),
+          const Text('Ingredients', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          for (final i in r.ingredients)
+            ListTile(
+              dense: true,
+              leading: Icon(m.have.contains(i) ? Icons.check_circle : Icons.shopping_cart_outlined,
+                  color: m.have.contains(i) ? Colors.green : kRed),
+              title: Text(i),
+              subtitle: m.have.contains(i) ? null : const Text('Missing'),
+            ),
+          if (m.missing.isNotEmpty)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: kRed),
+              onPressed: () {
+                appState.addShopping(m.missing);
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Added to your shopping list')));
+              },
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text('Add missing to shopping list'),
+            ),
+          const SizedBox(height: 20),
+          const Text('Steps', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          for (var i = 0; i < r.steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CircleAvatar(radius: 13, backgroundColor: kRed,
+                    child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 13))),
+                const SizedBox(width: 12),
+                Expanded(child: Text(r.steps[i], style: const TextStyle(fontSize: 15, height: 1.4))),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── GROCERIES ─────────────────────────
+class GroceriesPage extends StatelessWidget {
+  const GroceriesPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final near = stores.where((s) => s.km <= appState.radiusKm).toList()
+          ..sort((a, b) => a.km.compareTo(b.km));
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text('Nearby groceries', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: kRed)),
+            Text('Within ${appState.radiusKm.toStringAsFixed(0)} km', style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 14),
+            const Text('Shopping list', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            if (appState.shopping.isEmpty)
+              const Text('Empty. Open a recipe and tap "Add missing".', style: TextStyle(color: Colors.black45))
+            else
+              Wrap(spacing: 8, children: [
+                for (final i in appState.shopping)
+                  InputChip(label: Text(i), onDeleted: () => appState.removeShopping(i)),
+              ]),
+            const SizedBox(height: 16),
+            for (final s in near)
+              Builder(builder: (_) {
+                final has = appState.shopping.where((i) => s.stock.any((x) => same(x, i))).toList();
+                return Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const CircleAvatar(backgroundColor: kRed, child: Icon(Icons.store, color: Colors.white)),
+                    title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${s.km} km • ${s.note}'
+                        '${appState.shopping.isEmpty ? '' : '\nHas has.length/{appState.shopping.length} of your list'}'
+                        '${has.isEmpty ? '' : ': ${has.join(', ')}'}'),
+                    isThreeLine: appState.shopping.isNotEmpty,
+                  ),
+                );
+              }),
+            if (near.isEmpty) const Text('No stores in range. Increase the radius in Settings.'),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ───────────────────────── SETTINGS ─────────────────────────
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: kRed)),
+          const SizedBox(height: 16),
+          const Text('Camera', style: TextStyle(fontWeight: FontWeight.bold)),
+          SwitchListTile(
+            activeColor: kRed,
+            title: const Text('Enable camera'),
+            subtitle: const Text('Scan your fridge to detect ingredients'),
+            value: appState.cameraEnabled,
+            onChanged: (v) => appState.update(() => appState.cameraEnabled = v),
+          ),
+          SwitchListTile(
+            activeColor: kRed,
+            title: const Text('Flash'),
+            value: appState.flash,
+            onChanged: (v) => appState.update(() => appState.flash = v),
+          ),
+          SwitchListTile(
+            activeColor: kRed,
+            title: const Text('Auto-add detected ingredients'),
+            subtitle: const Text('Skip the confirm step after a scan'),
+            value: appState.autoDetect,
+            onChanged: (v) => appState.update(() => appState.autoDetect = v),
+          ),
+          const Divider(height: 32),
+          const Text('Groceries', style: TextStyle(fontWeight: FontWeight.bold)),
+          ListTile(
+            title: Text('Search radius: ${appState.radiusKm.toStringAsFixed(0)} km'),
+            subtitle: Slider(
+              activeColor: kRed,
+              min: 1,
+              max: 10,
+              divisions: 9,
+              value: appState.radiusKm,
+              onChanged: (v) => appState.update(() => appState.radiusKm = v),
+            ),
+          ),
+          const Divider(height: 32),
+          Center(child: Column(children: const [
+            HungerLogo(size: 60),
+            SizedBox(height: 8),
+            Text('Hunger v1.0', style: TextStyle(color: Colors.black54)),
+          ])),
+        ],
+      ),
+    );
+  }
+}
